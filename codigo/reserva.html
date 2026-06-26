@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<base target="_top">
+<style>
+  :root { --violeta:#7E57C2; --violeta-osc:#5E35B1; --crema:#FBF8F3; --texto:#3A3340; --suave:#EDE7F6; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:'Segoe UI',Arial,sans-serif; }
+  body { background:var(--crema); color:var(--texto); padding:16px; min-height:100vh; }
+  .card { max-width:520px; margin:0 auto; background:#fff; border-radius:18px; padding:28px 24px; box-shadow:0 6px 24px rgba(94,53,177,.10); }
+  h1 { font-size:1.35rem; font-weight:600; margin-bottom:4px; color:var(--violeta-osc); }
+  .sub { color:#8a8194; font-size:.88rem; margin-bottom:22px; }
+  label { display:block; font-size:.82rem; font-weight:600; margin:14px 0 5px; color:#6d6478; }
+  select, input { width:100%; padding:11px 12px; border:1.5px solid #E3DCEF; border-radius:10px; font-size:.95rem; background:#fff; color:var(--texto); }
+  select:focus, input:focus { outline:none; border-color:var(--violeta); }
+  .slots { display:grid; grid-template-columns:repeat(auto-fill,minmax(86px,1fr)); gap:8px; margin-top:14px; }
+  .slot { padding:10px 4px; border:1.5px solid var(--violeta); border-radius:10px; background:#fff; color:var(--violeta-osc); font-size:.92rem; cursor:pointer; text-align:center; transition:.15s; }
+  .slot:hover, .slot.sel { background:var(--violeta); color:#fff; }
+  button.principal { width:100%; margin-top:20px; padding:13px; background:var(--violeta); color:#fff; border:none; border-radius:24px; font-size:1rem; font-weight:600; cursor:pointer; }
+  button.principal:hover { background:var(--violeta-osc); }
+  button.principal:disabled { background:#C9BEDF; cursor:default; }
+  .msj { margin-top:14px; padding:11px 13px; border-radius:10px; font-size:.88rem; display:none; }
+  .msj.err { background:#FDECEA; color:#B3261E; display:block; }
+  .msj.info { background:var(--suave); color:var(--violeta-osc); display:block; }
+  .ok { text-align:center; padding:10px 0; }
+  .ok .icono { font-size:3rem; }
+  .ok h2 { color:var(--violeta-osc); margin:10px 0 6px; font-size:1.2rem; }
+  .ok p { font-size:.92rem; color:#6d6478; margin:4px 0; }
+  .pill { display:inline-block; background:var(--suave); color:var(--violeta-osc); border-radius:14px; padding:3px 12px; font-size:.78rem; font-weight:600; margin-bottom:14px; }
+  .fila2 { display:flex; gap:10px; } .fila2 > div { flex:1; }
+  .spinner { display:none; text-align:center; color:#9a8fb0; font-size:.85rem; padding:12px 0; }
+  .oculto { display:none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <? if (esAdmin) { ?><span class="pill">PANEL ADMIN</span><? } ?>
+  <h1><?= nombreCentro ?></h1>
+  <p class="sub"><? if (esAdmin) { ?>Reserva interna de turnos<? } else { ?>Reservá tu turno en pocos pasos 🌿<? } ?></p>
+
+  <div id="paso-busqueda">
+    <label>Servicio</label>
+    <select id="servicio"><option value="">Cargando…</option></select>
+
+    <label>Terapeuta</label>
+    <select id="terapeuta" disabled><option value="">Elegí primero el servicio</option></select>
+
+    <label>Fecha</label>
+    <input type="date" id="fecha" disabled>
+
+    <div class="spinner" id="spin">Buscando horarios disponibles…</div>
+    <div class="msj" id="msj"></div>
+    <div class="slots" id="slots"></div>
+  </div>
+
+  <div id="paso-datos" class="oculto">
+    <div class="msj info" id="resumen" style="display:block"></div>
+    <label>Nombre y apellido</label>
+    <input type="text" id="cliente" maxlength="80">
+    <label>Email <? if (esAdmin) { ?>(opcional)<? } ?></label>
+    <input type="email" id="email" maxlength="100">
+    <label>Teléfono (opcional)</label>
+    <input type="tel" id="telefono" maxlength="30">
+    <label>Notas (opcional)</label>
+    <input type="text" id="notas" maxlength="200">
+    <? if (esAdmin) { ?>
+    <div class="fila2">
+      <div><label>Seña $ (opcional)</label><input type="number" id="seniaMonto" min="0"></div>
+      <div><label>Medio</label><input type="text" id="seniaMedio" placeholder="Efectivo / MP / Transf."></div>
+    </div>
+    <? } ?>
+    <div class="msj" id="msj2"></div>
+    <button class="principal" id="btnReservar">Confirmar turno</button>
+    <button class="principal" id="btnVolver" style="background:#fff;color:var(--violeta);border:1.5px solid var(--violeta);margin-top:10px">← Cambiar horario</button>
+  </div>
+
+  <div id="paso-ok" class="oculto ok">
+    <div class="icono">🌿</div>
+    <h2>¡Turno confirmado!</h2>
+    <div id="detalleOk"></div>
+    <p style="margin-top:14px;font-size:.82rem;color:#9a8fb0" id="notaInvitacion"></p>
+    <button class="principal" onclick="location.reload()">Reservar otro turno</button>
+  </div>
+</div>
+
+<script>
+  const TOKEN = '<?= token ?>';
+  const ES_ADMIN = <?= esAdmin ?>;
+  let DATA = null, slotSel = null;
+
+  const $ = id => document.getElementById(id);
+  const err = (id, t) => { const e = $(id); e.className = 'msj err'; e.textContent = t; };
+  const limpiar = id => { const e = $(id); e.className = 'msj'; e.textContent = ''; };
+
+  google.script.run.withSuccessHandler(d => {
+    DATA = d;
+    const sel = $('servicio');
+    sel.innerHTML = '<option value="">Elegí un servicio…</option>';
+    d.servicios.forEach(s => {
+      const o = document.createElement('option');
+      o.value = s.nombre;
+      o.textContent = s.nombre + ' · ' + s.duracion + " min" + (s.precio ? ' · $' + s.precio : '');
+      sel.appendChild(o);
+    });
+    const f = $('fecha');
+    f.min = d.hoy;
+    const max = new Date(d.hoy + 'T00:00:00'); max.setDate(max.getDate() + d.maxDias);
+    f.max = max.toISOString().slice(0, 10);
+  }).withFailureHandler(e => err('msj', e.message || e)).apiInit(TOKEN);
+
+  $('servicio').onchange = () => {
+    const serv = $('servicio').value;
+    const sel = $('terapeuta');
+    sel.innerHTML = '<option value="">Elegí terapeuta…</option>';
+    sel.disabled = !serv;
+    $('slots').innerHTML = ''; limpiar('msj');
+    if (!serv) return;
+    DATA.terapeutas
+      .filter(t => t.servicios.map(x => x.toLowerCase()).includes(serv.toLowerCase()))
+      .forEach(t => { const o = document.createElement('option'); o.value = o.textContent = t.nombre; sel.appendChild(o); });
+    if (sel.options.length === 1) err('msj', 'Ningún terapeuta tiene asignado este servicio.');
+    $('fecha').disabled = true; $('fecha').value = '';
+  };
+
+  $('terapeuta').onchange = () => { $('fecha').disabled = !$('terapeuta').value; $('slots').innerHTML = ''; limpiar('msj'); };
+
+  $('fecha').onchange = () => {
+    $('slots').innerHTML = ''; limpiar('msj'); slotSel = null;
+    if (!$('fecha').value) return;
+    $('spin').style.display = 'block';
+    google.script.run.withSuccessHandler(slots => {
+      $('spin').style.display = 'none';
+      if (!slots.length) { err('msj', 'No hay horarios disponibles ese día. Probá con otra fecha 🙏'); return; }
+      slots.forEach(s => {
+        const b = document.createElement('button');
+        b.className = 'slot'; b.textContent = s.inicio;
+        b.onclick = () => elegirSlot(s, b);
+        $('slots').appendChild(b);
+      });
+    }).withFailureHandler(e => { $('spin').style.display = 'none'; err('msj', e.message || e); })
+      .apiSlots($('servicio').value, $('terapeuta').value, $('fecha').value, TOKEN);
+  };
+
+  function elegirSlot(s, btn) {
+    slotSel = s;
+    document.querySelectorAll('.slot').forEach(x => x.classList.remove('sel'));
+    btn.classList.add('sel');
+    $('resumen').textContent = $('servicio').value + ' con ' + $('terapeuta').value +
+      ' · ' + $('fecha').value.split('-').reverse().join('/') + ' de ' + s.inicio + ' a ' + s.fin + ' · ' + s.espacio;
+    $('paso-busqueda').classList.add('oculto');
+    $('paso-datos').classList.remove('oculto');
+  }
+
+  $('btnVolver').onclick = () => { $('paso-datos').classList.add('oculto'); $('paso-busqueda').classList.remove('oculto'); };
+
+  $('btnReservar').onclick = () => {
+    limpiar('msj2');
+    const cliente = $('cliente').value.trim(), email = $('email').value.trim();
+    if (!cliente) return err('msj2', 'Ingresá tu nombre.');
+    if (!ES_ADMIN && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err('msj2', 'Ingresá un email válido para recibir la confirmación.');
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err('msj2', 'El email no parece válido.');
+
+    const datos = {
+      servicio: $('servicio').value, terapeuta: $('terapeuta').value,
+      fecha: $('fecha').value, inicio: slotSel.inicio,
+      cliente: cliente, email: email, telefono: $('telefono').value.trim(), notas: $('notas').value.trim()
+    };
+    if (ES_ADMIN) {
+      const m = $('seniaMonto').value;
+      if (m) { datos.seniaMonto = Number(m); datos.seniaMedio = $('seniaMedio').value.trim(); }
+    }
+
+    $('btnReservar').disabled = true; $('btnReservar').textContent = 'Reservando…';
+    google.script.run.withSuccessHandler(r => {
+      $('paso-datos').classList.add('oculto');
+      $('paso-ok').classList.remove('oculto');
+      $('paso-ok').querySelector('h2').textContent = ES_ADMIN ? '¡Turno cargado!' : '¡Solicitud enviada!';
+      $('detalleOk').innerHTML =
+        '<p><b>' + datos.servicio + '</b> con ' + datos.terapeuta + '</p>' +
+        '<p>' + r.fecha.split('-').reverse().join('/') + ' · ' + r.inicio + ' a ' + r.fin + ' · ' + r.espacio + '</p>' +
+        '<p style="font-size:.8rem;color:#9a8fb0">Código: ' + r.id + '</p>' +
+        (ES_ADMIN ? '<p style="margin-top:8px;color:#8A5A00">Queda <b>pendiente de confirmación</b> del terapeuta.</p>'
+                  : '<p style="margin-top:8px;color:#8A5A00">Tu turno queda <b>pendiente de confirmación</b>. Te avisamos por mail en cuanto el terapeuta lo confirme.</p>') +
+        (r.senia && !ES_ADMIN ? '<p style="margin-top:8px">Seña sugerida: <b>$' + r.senia + '</b>. Te contactarán con los datos de pago.</p>' : '');
+      $('notaInvitacion').textContent = email ? 'Te enviamos un mail de acuse a ' + email + '.' : '';
+    }).withFailureHandler(e => {
+      $('btnReservar').disabled = false; $('btnReservar').textContent = 'Confirmar turno';
+      err('msj2', e.message || e);
+    }).apiReservar(datos, TOKEN);
+  };
+</script>
+</body>
+</html>

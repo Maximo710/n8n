@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<base target="_top">
+<style>
+  :root { --violeta:#7E57C2; --violeta-osc:#5E35B1; --crema:#FBF8F3; --texto:#3A3340; --suave:#EDE7F6; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:'Segoe UI',Arial,sans-serif; }
+  body { background:var(--crema); color:var(--texto); padding:16px; }
+  .card { max-width:560px; margin:0 auto; background:#fff; border-radius:18px; padding:28px 24px; box-shadow:0 6px 24px rgba(94,53,177,.10); }
+  h1 { font-size:1.3rem; color:var(--violeta-osc); margin-bottom:4px; }
+  .sub { color:#8a8194; font-size:.86rem; margin-bottom:18px; }
+  .ayuda { background:var(--suave); border-radius:10px; padding:11px 13px; font-size:.8rem; color:#5E35B1; margin-bottom:18px; line-height:1.5; }
+  label { display:block; font-size:.8rem; font-weight:600; margin:10px 0 4px; color:#6d6478; }
+  select, input { width:100%; padding:10px 11px; border:1.5px solid #E3DCEF; border-radius:10px; font-size:.92rem; }
+  .fila { display:flex; gap:8px; } .fila > div { flex:1; }
+  button.agregar { width:100%; margin-top:16px; padding:12px; background:var(--violeta); color:#fff; border:none; border-radius:24px; font-size:.95rem; font-weight:600; cursor:pointer; }
+  button.agregar:hover { background:var(--violeta-osc); }
+  .msj { margin-top:12px; padding:10px 12px; border-radius:10px; font-size:.85rem; display:none; }
+  .msj.err { background:#FDECEA; color:#B3261E; display:block; }
+  .msj.ok { background:#E8F5E9; color:#2E7D32; display:block; }
+  h2 { font-size:1rem; color:var(--violeta-osc); margin:26px 0 10px; }
+  table { width:100%; border-collapse:collapse; font-size:.86rem; }
+  th { text-align:left; color:#8a8194; font-weight:600; padding:7px 6px; border-bottom:1.5px solid var(--suave); }
+  td { padding:8px 6px; border-bottom:1px solid #F3F0F8; }
+  .borrar { color:#B3261E; cursor:pointer; border:none; background:none; font-size:1rem; }
+  .tag { font-size:.72rem; background:var(--suave); color:var(--violeta-osc); border-radius:10px; padding:2px 8px; }
+  .turno { border:1.5px solid #E3DCEF; border-radius:12px; padding:12px 14px; margin-bottom:10px; }
+  .turno.pend { border-color:#F0A500; background:#FFFBF0; }
+  .turno .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .turno .est { font-size:.7rem; font-weight:700; border-radius:10px; padding:2px 9px; }
+  .est.p { background:#FFE9B0; color:#8A5A00; } .est.c { background:var(--suave); color:var(--violeta-osc); }
+  .turno .meta { font-size:.84rem; color:#6d6478; margin-top:5px; line-height:1.5; }
+  .acc { display:flex; gap:7px; margin-top:9px; flex-wrap:wrap; }
+  .acc button { flex:1; min-width:90px; padding:8px; border-radius:16px; border:none; font-size:.82rem; font-weight:600; cursor:pointer; }
+  .b-ok { background:#2E7D32; color:#fff; } .b-no { background:#fff; color:#B3261E; border:1.5px solid #B3261E !important; }
+  .b-senia { background:var(--violeta); color:#fff; }
+  .senia-box { display:none; gap:6px; margin-top:8px; }
+  .senia-box.open { display:flex; }
+  .senia-box input { flex:1; padding:7px 9px; border:1.5px solid #E3DCEF; border-radius:8px; font-size:.85rem; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Hola, <?= terapeuta ?> 🌿</h1>
+  <p class="sub"><?= nombreCentro ?> — Cargá acá tus días y horarios disponibles.</p>
+  <div class="ayuda">
+    <b>Cómo funciona:</b> podés cargar una disponibilidad <b>recurrente</b> (vale para todas las semanas)
+    o cargar una <b>semana puntual</b>. Si cargás algo para una semana específica, esa semana se rige
+    <u>solo</u> por lo que cargues para ella (pisa lo recurrente). Los turnos solo se reservan dentro de tus rangos.
+  </div>
+
+  <label>Semana</label>
+  <select id="semana"></select>
+  <label>Día</label>
+  <select id="dia">
+    <option>Lunes</option><option>Martes</option><option>Miércoles</option>
+    <option>Jueves</option><option>Viernes</option><option>Sábado</option><option>Domingo</option>
+  </select>
+  <div class="fila">
+    <div><label>Desde</label><input type="time" id="desde" value="09:00"></div>
+    <div><label>Hasta</label><input type="time" id="hasta" value="13:00"></div>
+  </div>
+  <button class="agregar" id="btnAgregar">＋ Agregar disponibilidad</button>
+  <div class="msj" id="msj"></div>
+
+  <h2>Mis turnos</h2>
+  <div id="turnos"><p style="color:#9a8fb0;font-size:.85rem">Cargando…</p></div>
+
+  <h2>Mi disponibilidad cargada</h2>
+  <table>
+    <thead><tr><th>Semana</th><th>Día</th><th>Horario</th><th></th></tr></thead>
+    <tbody id="tabla"><tr><td colspan="4" style="color:#9a8fb0">Cargando…</td></tr></tbody>
+  </table>
+</div>
+
+<script>
+  const TOKEN = '<?= token ?>';
+  const $ = id => document.getElementById(id);
+  const msj = (t, ok) => { const e = $('msj'); e.className = 'msj ' + (ok ? 'ok' : 'err'); e.textContent = t; setTimeout(() => e.className = 'msj', 4000); };
+
+  function ddmm(s) { const p = s.split('-'); return p[2] + '/' + p[1]; }
+
+  function render(d) {
+    const sel = $('semana');
+    if (!sel.options.length) {
+      sel.innerHTML = '<option value="">♾️ Recurrente (todas las semanas)</option>';
+      d.semanas.forEach(s => {
+        const o = document.createElement('option');
+        o.value = s; o.textContent = 'Semana del lunes ' + ddmm(s);
+        sel.appendChild(o);
+      });
+    }
+    const tb = $('tabla');
+    tb.innerHTML = '';
+    if (!d.filas.length) { tb.innerHTML = '<tr><td colspan="4" style="color:#9a8fb0">Todavía no cargaste disponibilidad.</td></tr>'; return; }
+    d.filas
+      .sort((a, b) => (a.semana + a.dia).localeCompare(b.semana + b.dia))
+      .forEach(f => {
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td>' + (f.semana ? ddmm(f.semana) : '<span class="tag">recurrente</span>') + '</td>' +
+          '<td>' + f.dia + '</td><td>' + f.desde + ' – ' + f.hasta + '</td>';
+        const td = document.createElement('td');
+        const b = document.createElement('button');
+        b.className = 'borrar'; b.textContent = '🗑';
+        b.onclick = () => {
+          if (!confirm('¿Borrar este rango?')) return;
+          google.script.run.withSuccessHandler(render).withFailureHandler(e => msj(e.message || e)).apiDispBorrar(TOKEN, f.fila);
+        };
+        td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+      });
+  }
+
+  google.script.run.withSuccessHandler(render).withFailureHandler(e => msj(e.message || e)).apiDispListar(TOKEN);
+
+  // ---- Mis turnos ----
+  function fmtF(s){ const p=s.split('-'); return p[2]+'/'+p[1]; }
+  function renderTurnos(d){
+    const cont=$('turnos'); cont.innerHTML='';
+    if(!d.turnos.length){ cont.innerHTML='<p style="color:#9a8fb0;font-size:.85rem">No tenés turnos próximos.</p>'; return; }
+    d.turnos.forEach(t=>{
+      const pend = t.estado==='Pendiente';
+      const div=document.createElement('div'); div.className='turno'+(pend?' pend':'');
+      div.innerHTML=
+        '<div class="top"><b>'+t.servicio+'</b><span class="est '+(pend?'p':'c')+'">'+t.estado+'</span></div>'+
+        '<div class="meta">'+fmtF(t.fecha)+' · '+t.inicio+'–'+t.fin+' · '+t.espacio+'<br>'+
+        'Cliente: '+t.cliente+(t.telefono?' · '+t.telefono:'')+(t.senia?'<br>Seña: $'+t.senia:'')+'</div>';
+      const acc=document.createElement('div'); acc.className='acc';
+      if(pend){
+        const ok=document.createElement('button'); ok.className='b-ok'; ok.textContent='✓ Confirmar';
+        ok.onclick=()=>{ ok.disabled=true; google.script.run.withSuccessHandler(r=>{renderTurnos(r);msj('Turno confirmado ✅',true);}).withFailureHandler(e=>{ok.disabled=false;msj(e.message||e);}).apiTerConfirmar(TOKEN,t.id); };
+        const no=document.createElement('button'); no.className='b-no'; no.textContent='✕ Rechazar';
+        no.onclick=()=>{ if(!confirm('¿Rechazar este turno? Se libera el horario.'))return; const mot=prompt('Motivo (opcional):')||''; google.script.run.withSuccessHandler(r=>{renderTurnos(r);msj('Turno rechazado',true);}).withFailureHandler(e=>msj(e.message||e)).apiTerRechazar(TOKEN,t.id,mot); };
+        acc.appendChild(ok); acc.appendChild(no);
+      }
+      const bs=document.createElement('button'); bs.className='b-senia'; bs.textContent='💲 Cargar seña';
+      const box=document.createElement('div'); box.className='senia-box';
+      box.innerHTML='<input type="number" placeholder="Monto $" class="s-m"><input type="text" placeholder="Medio" class="s-md">';
+      const env=document.createElement('button'); env.className='b-senia'; env.style.flex='0 0 auto'; env.textContent='OK';
+      env.onclick=()=>{ const m=box.querySelector('.s-m').value; if(!m){msj('Ingresá el monto.');return;} env.disabled=true; google.script.run.withSuccessHandler(r=>{renderTurnos(r);msj('Seña cargada ✅',true);}).withFailureHandler(e=>{env.disabled=false;msj(e.message||e);}).apiTerSenia(TOKEN,t.id,m,box.querySelector('.s-md').value); };
+      box.appendChild(env);
+      bs.onclick=()=>box.classList.toggle('open');
+      acc.appendChild(bs);
+      div.appendChild(acc); div.appendChild(box); cont.appendChild(div);
+    });
+  }
+  google.script.run.withSuccessHandler(renderTurnos).withFailureHandler(e=>$('turnos').innerHTML='<p style="color:#B3261E;font-size:.85rem">'+(e.message||e)+'</p>').apiTerTurnos(TOKEN);
+
+  $('btnAgregar').onclick = () => {
+    const desde = $('desde').value, hasta = $('hasta').value;
+    if (!desde || !hasta || hasta <= desde) return msj('Revisá las horas: "hasta" debe ser mayor que "desde".');
+    google.script.run.withSuccessHandler(d => { render(d); msj('Disponibilidad agregada ✅', true); })
+      .withFailureHandler(e => msj(e.message || e))
+      .apiDispAgregar(TOKEN, $('semana').value, $('dia').value, desde, hasta);
+  };
+</script>
+</body>
+</html>

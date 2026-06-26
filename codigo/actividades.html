@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<base target="_top">
+<style>
+  :root { --verde:#2E7D32; --verde-osc:#1B5E20; --crema:#FBF8F3; --texto:#33403A; --suave:#E1F5E1; --violeta:#7E57C2; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:'Segoe UI',Arial,sans-serif; }
+  body { background:var(--crema); color:var(--texto); padding:16px; }
+  .wrap { max-width:600px; margin:0 auto; }
+  h1 { font-size:1.35rem; color:var(--verde-osc); margin-bottom:4px; }
+  .sub { color:#7e8a7e; font-size:.88rem; margin-bottom:18px; }
+  .tabs { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+  .tab { padding:7px 16px; border:1.5px solid var(--verde); border-radius:20px; background:#fff; color:var(--verde-osc); font-size:.85rem; cursor:pointer; }
+  .tab.sel { background:var(--verde); color:#fff; }
+  .card { background:#fff; border-radius:14px; padding:16px 18px; box-shadow:0 3px 12px rgba(27,94,32,.07); margin-bottom:12px; }
+  .card h3 { font-size:1rem; color:var(--verde-osc); margin-bottom:3px; }
+  .meta { font-size:.83rem; color:#7e8a7e; line-height:1.5; }
+  .badge { display:inline-block; font-size:.72rem; font-weight:600; border-radius:10px; padding:2px 9px; margin-top:6px; }
+  .libre { background:var(--suave); color:var(--verde-osc); }
+  .lleno { background:#FDECEA; color:#B3261E; }
+  .tag-tipo { font-size:.68rem; background:#EDE7F6; color:var(--violeta); border-radius:8px; padding:2px 8px; font-weight:600; }
+  button.insc { margin-top:10px; width:100%; padding:10px; background:var(--verde); color:#fff; border:none; border-radius:18px; font-size:.9rem; font-weight:600; cursor:pointer; }
+  button.insc:hover { background:var(--verde-osc); }
+  button.insc:disabled { background:#BBD9BB; cursor:default; }
+  .form { margin-top:10px; padding-top:12px; border-top:1px dashed #d8e8d8; display:none; }
+  .form.abierto { display:block; }
+  label { display:block; font-size:.78rem; font-weight:600; margin:8px 0 3px; color:#5a6a5a; }
+  input { width:100%; padding:9px 10px; border:1.5px solid #D6E8D6; border-radius:9px; font-size:.9rem; }
+  .msj { margin-top:8px; padding:9px 11px; border-radius:9px; font-size:.84rem; display:none; }
+  .msj.err { background:#FDECEA; color:#B3261E; display:block; }
+  .msj.ok { background:var(--suave); color:var(--verde-osc); display:block; }
+  .loading { text-align:center; color:#9aa89a; padding:30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><?= nombreCentro ?></h1>
+  <p class="sub">Inscribite a clases, cursos y talleres 🌿</p>
+  <div class="tabs" id="tabs">
+    <div class="tab sel" data-t="Todas">Todas</div>
+    <div class="tab" data-t="Clase">Clases</div>
+    <div class="tab" data-t="Curso">Cursos</div>
+    <div class="tab" data-t="Taller">Talleres</div>
+  </div>
+  <div id="lista"><div class="loading">Cargando actividades…</div></div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let TODAS = [], filtro = 'Todas';
+
+  google.script.run.withSuccessHandler(d => { TODAS = d; render(); })
+    .withFailureHandler(e => { $('lista').innerHTML = '<div class="loading">Error: ' + (e.message || e) + '</div>'; })
+    .apiActividadesListar();
+
+  document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('sel'));
+    t.classList.add('sel'); filtro = t.dataset.t; render();
+  });
+
+  function render() {
+    const items = TODAS.filter(a => filtro === 'Todas' || a.tipo === filtro);
+    if (!items.length) { $('lista').innerHTML = '<div class="loading">No hay actividades en esta categoría.</div>'; return; }
+    $('lista').innerHTML = '';
+    items.forEach(a => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      const cupoBadge = a.cupoTotal
+        ? (a.lleno ? '<span class="badge lleno">Sin cupo · lista de espera</span>'
+                   : '<span class="badge libre">' + a.cupoRestante + ' lugares disponibles</span>')
+        : '';
+      card.innerHTML =
+        '<span class="tag-tipo">' + a.tipo + '</span>' +
+        '<h3 style="margin-top:6px">' + a.actividad + '</h3>' +
+        '<div class="meta">' +
+          (a.profesor ? 'Con ' + a.profesor + '<br>' : '') +
+          (a.cuando ? '🗓️ ' + a.cuando + (a.hasta ? ' (hasta ' + a.hasta + ')' : '') + '<br>' : '') +
+          (a.precio ? '💲 ' + a.precio + (a.cobro ? ' (' + a.cobro.toLowerCase() + ')' : '') + '<br>' : '') +
+          (a.notas ? '<i>' + a.notas + '</i>' : '') +
+        '</div>' + cupoBadge;
+
+      const btn = document.createElement('button');
+      btn.className = 'insc';
+      btn.textContent = a.lleno ? 'Anotarme en lista de espera' : 'Inscribirme';
+      const form = document.createElement('div');
+      form.className = 'form';
+      form.innerHTML =
+        '<label>Nombre y apellido</label><input type="text" class="f-nom" maxlength="80">' +
+        '<label>Email</label><input type="email" class="f-mail" maxlength="100">' +
+        '<label>Teléfono (opcional)</label><input type="tel" class="f-tel" maxlength="30">' +
+        '<div class="msj"></div>' +
+        '<button class="insc f-enviar">Confirmar inscripción</button>';
+      btn.onclick = () => form.classList.toggle('abierto');
+
+      form.querySelector('.f-enviar').onclick = () => {
+        const msj = form.querySelector('.msj');
+        msj.className = 'msj';
+        const nom = form.querySelector('.f-nom').value.trim();
+        const mail = form.querySelector('.f-mail').value.trim();
+        if (!nom) { msj.className = 'msj err'; msj.textContent = 'Ingresá tu nombre.'; return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { msj.className = 'msj err'; msj.textContent = 'Ingresá un email válido.'; return; }
+        const env = form.querySelector('.f-enviar');
+        env.disabled = true; env.textContent = 'Enviando…';
+        google.script.run.withSuccessHandler(r => {
+          form.innerHTML = '<div class="msj ok">' +
+            (r.estado === 'Activa' ? '¡Listo! Quedaste inscripto/a en ' + r.actividad + ' 🎉 Te llegó un mail de confirmación.'
+                                   : 'Quedaste en lista de espera de ' + r.actividad + '. Te avisamos si se libera un lugar.') +
+            '</div>';
+        }).withFailureHandler(e => {
+          env.disabled = false; env.textContent = 'Confirmar inscripción';
+          msj.className = 'msj err'; msj.textContent = e.message || e;
+        }).apiInscribir({ actividadId: a.id, cliente: nom, email: mail, telefono: form.querySelector('.f-tel').value.trim() });
+      };
+
+      card.appendChild(btn); card.appendChild(form);
+      $('lista').appendChild(card);
+    });
+  }
+</script>
+</body>
+</html>

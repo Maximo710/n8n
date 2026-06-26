@@ -1,0 +1,16 @@
+/* ============================================================
+ *  INTEGRACIÓN — YA APLICADA EN EL CÓDIGO (v2)
+ * ============================================================
+ *
+ *  A partir de la v2, estos tres puntos YA VIENEN INCRUSTADOS en
+ *  los archivos. NO hace falta pegar nada a mano:
+ *
+ *   1) Submenú "🎓 Actividades"          → ya está en 02_Setup.gs (onOpen)
+ *   2) Ruta web ?vista=actividades        → ya está en 07_WebApp.gs (doGet)
+ *   3) Fix de links (WEBAPP_URL) + link   → ya está en 02_Setup.gs (mostrarLinks)
+ *      de actividades en el modal
+ *
+ *  Solo asegurate de:
+ *   • Tener la fila WEBAPP_URL en la pestaña Config con la URL /exec.
+ *   • Crear versión nueva de la implementación tras pegar el código.
+ * ============================================================ */
