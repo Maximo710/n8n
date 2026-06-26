@@ -1,0 +1,1085 @@
+{
+  "name": "Centro Kaylash — Sistema de Turnos (demo n8n)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🌿 FLUJO 1 — Reserva de turno (cliente web)\nEl cliente reserva → se valida disponibilidad → el turno queda PENDIENTE hasta que el terapeuta confirme.",
+        "height": 150,
+        "width": 1180,
+        "color": 4
+      },
+      "id": "b4a78e07-c179-4c7e-bc53-70c60b3640df",
+      "name": "Nota 0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "path": "reserva-turno",
+        "httpMethod": "POST",
+        "responseMode": "responseNode"
+      },
+      "id": "46e6c0f3-396e-48c6-8bec-a0f547e6ed53",
+      "name": "Webhook · Nueva reserva",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        260,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "SISTEMA_TURNOS",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Disponibilidad",
+          "mode": "name"
+        }
+      },
+      "id": "851a3afa-e550-40c8-a3b6-12154e20e107",
+      "name": "Leer disponibilidad",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        500,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.slotsLibres }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        }
+      },
+      "id": "3b69e84e-5ef5-459f-84d2-c9565f7d8b52",
+      "name": "¿Hay horario libre?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        740,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "SISTEMA_TURNOS",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Turnos",
+          "mode": "name"
+        }
+      },
+      "id": "cc7c95cb-f00d-49c3-a498-dd5fe1ed3965",
+      "name": "Registrar turno (Pendiente)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        980,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "calendar": {
+          "__rl": true,
+          "value": "GENERAL",
+          "mode": "id"
+        }
+      },
+      "id": "50f397a2-a3b7-47b9-a1c9-c0a3e7773a9d",
+      "name": "Crear evento ⏳ A CONFIRMAR",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1220,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://evolution.tu-server.com/message/sendText",
+        "sendBody": true
+      },
+      "id": "969c03b0-bbf1-4dc4-9e49-65354ba12fe6",
+      "name": "WhatsApp al terapeuta (solicitud)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1460,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "subject": "Recibimos tu solicitud",
+        "message": "Pendiente de confirmación"
+      },
+      "id": "7e0abd11-7210-4fba-9323-67f91b63a1f3",
+      "name": "Mail acuse al cliente",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1460,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json"
+      },
+      "id": "10a129d7-db57-488e-a013-639643377069",
+      "name": "Responder OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1700,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json"
+      },
+      "id": "1eb0c169-aff9-4d00-baba-6200fe7eb8de",
+      "name": "Responder · Sin cupo",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        980,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## ✅ FLUJO 2 — Confirmación del terapeuta\nEl terapeuta responde (panel o WhatsApp). Si confirma: se invita al cliente y se notifica. Si rechaza: se libera el horario.",
+        "height": 150,
+        "width": 1180,
+        "color": 5
+      },
+      "id": "3788ba21-ad30-483e-b61f-a7e367757c46",
+      "name": "Nota 10",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "path": "respuesta-terapeuta",
+        "httpMethod": "POST"
+      },
+      "id": "2c08df67-cf87-4299-8a10-79646c85d0e0",
+      "name": "Webhook · Respuesta terapeuta",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        260,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "confirmar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "rechazar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "7046c4bc-db1e-449b-ac2f-25ad28342ce2",
+      "name": "¿Confirma o rechaza?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        520,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "sheetName": {
+          "__rl": true,
+          "value": "Turnos",
+          "mode": "name"
+        }
+      },
+      "id": "d3bca824-1c02-4974-b328-a9e192fbea6c",
+      "name": "Actualizar estado → Reservado",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        800,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update"
+      },
+      "id": "7247c294-728a-4518-83b9-2f7b1efba388",
+      "name": "Invitar cliente (Calendar)",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1060,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "subject": "✅ Tu turno fue confirmado"
+      },
+      "id": "203e8a79-4e95-49ce-8249-2be3a8b97fe3",
+      "name": "WhatsApp/Mail · Turno confirmado",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "sheetName": {
+          "__rl": true,
+          "value": "Turnos",
+          "mode": "name"
+        }
+      },
+      "id": "47cfcc5b-2011-47fa-b62a-d29fc25b750c",
+      "name": "Actualizar estado → Rechazado",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        800,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "delete"
+      },
+      "id": "a75c653d-fc43-46fd-aa24-db3b9f5cb074",
+      "name": "Borrar evento (libera horario)",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1060,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send"
+      },
+      "id": "817dcc23-4da2-47b7-9921-e9e1604f3c52",
+      "name": "Mail · No se pudo confirmar",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🔔 FLUJO 3 — Recordatorio de turno (cron diario)\nCada mañana revisa los turnos confirmados de mañana y manda recordatorio por WhatsApp.",
+        "height": 150,
+        "width": 760,
+        "color": 3
+      },
+      "id": "3609aa77-5f1d-4137-bfdd-3615504db7d8",
+      "name": "Nota 19",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        1180
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "ef998498-c2e9-4d1e-82be-c1820bcf61dd",
+      "name": "Cron · Todos los días 9hs",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "sheetName": {
+          "__rl": true,
+          "value": "Turnos",
+          "mode": "name"
+        }
+      },
+      "id": "823f586c-7e30-4c2f-a696-396472f69289",
+      "name": "Leer turnos de mañana",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        520,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://evolution.tu-server.com/message/sendText",
+        "sendBody": true
+      },
+      "id": "3d7b9d82-3c5a-4b4d-8ae8-1e54c839555e",
+      "name": "WhatsApp recordatorio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 📋 FLUJO 4 — Encuesta post-atención (cron horario)\nDetecta turnos finalizados sin encuesta enviada y manda el mail con el link al formulario.",
+        "height": 150,
+        "width": 760,
+        "color": 6
+      },
+      "id": "327741dc-9c2f-4836-a11b-632599ca7e5a",
+      "name": "Nota 23",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        1180
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "id": "c6de3ff3-347c-4cf0-935a-f4423ef021b5",
+      "name": "Cron · Cada hora",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "sheetName": {
+          "__rl": true,
+          "value": "Turnos",
+          "mode": "name"
+        }
+      },
+      "id": "1b5327a2-599b-49e2-a80b-5d5da7613239",
+      "name": "Turnos finalizados sin encuesta",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1360,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "subject": "¿Cómo fue tu experiencia? 🌿"
+      },
+      "id": "ee1d8764-2a5d-408b-a8fe-4680e904878e",
+      "name": "Mail · Encuesta de satisfacción",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1620,
+        1400
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 💰 FLUJO 5 — Recordatorio de pago de actividades (cron mensual)\nDía 3 de cada mes: inscripciones Mensual/Cuotas sin pago del mes → recordatorio + link de pago (Mercado Pago).",
+        "height": 150,
+        "width": 1600,
+        "color": 2
+      },
+      "id": "77e993ac-136c-4d88-b3de-a82d464ed369",
+      "name": "Nota 27",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        1620
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 3,
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "b6e7f8b9-b1d5-477a-9376-6eef8ae6cb79",
+      "name": "Cron · Día 3 de cada mes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "sheetName": {
+          "__rl": true,
+          "value": "Inscripciones",
+          "mode": "name"
+        }
+      },
+      "id": "cc6218fa-739a-4535-9f2f-f686b0589bc6",
+      "name": "Leer Inscripciones",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        520,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "sheetName": {
+          "__rl": true,
+          "value": "Cobros",
+          "mode": "name"
+        }
+      },
+      "id": "e46829db-d17a-4918-80fa-f801c2c23682",
+      "name": "Leer Cobros del mes",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        780,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {},
+          "conditions": [
+            {
+              "leftValue": "={{ $json.pagado }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "false"
+              }
+            }
+          ]
+        }
+      },
+      "id": "f1edfc41-f855-4569-93ec-d53f23d313aa",
+      "name": "¿Ya pagó este mes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        1840
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.mercadopago.com/checkout/preferences",
+        "sendBody": true
+      },
+      "id": "a67a9f8e-cd4b-411e-8c2c-d37e4005d2b4",
+      "name": "Generar link de pago (Mercado Pago)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1300,
+        1740
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://evolution.tu-server.com/message/sendText",
+        "sendBody": true
+      },
+      "id": "6248aa7a-19e6-46a3-a27e-88e3f562295c",
+      "name": "WhatsApp · Recordatorio + link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1560,
+        1740
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "04ced784-c57a-4704-adaa-397450a07260",
+      "name": "Fin (ya pagó)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        1940
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🎓 FLUJO 6 — Inscripción a actividad (clase/curso/taller)\nControla cupo: si hay lugar inscribe; si no, lista de espera. Notifica al cliente y a la dueña.",
+        "height": 150,
+        "width": 1340,
+        "color": 4
+      },
+      "id": "5932fb7a-cd61-454a-8420-ae91caaaeeac",
+      "name": "Nota 35",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        2230
+      ]
+    },
+    {
+      "parameters": {
+        "path": "inscripcion",
+        "httpMethod": "POST"
+      },
+      "id": "1da8f208-7fd2-4a63-a50c-4db7b532a3ed",
+      "name": "Webhook · Nueva inscripción",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        260,
+        2470
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "sheetName": {
+          "__rl": true,
+          "value": "Inscripciones",
+          "mode": "name"
+        }
+      },
+      "id": "18a5a29e-7454-4bdf-8ad4-fd10ff738236",
+      "name": "Contar inscriptos activos",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        520,
+        2470
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {},
+          "conditions": [
+            {
+              "leftValue": "={{ $json.cupoRestante }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        }
+      },
+      "id": "04107c56-ff6f-4987-bb5e-3275c7727298",
+      "name": "¿Hay cupo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        780,
+        2470
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetName": {
+          "__rl": true,
+          "value": "Inscripciones",
+          "mode": "name"
+        }
+      },
+      "id": "167f0728-cd88-4594-8770-a4d36ddf3501",
+      "name": "Inscribir (Activa)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1040,
+        2370
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetName": {
+          "__rl": true,
+          "value": "Inscripciones",
+          "mode": "name"
+        }
+      },
+      "id": "66e752d4-5be2-4fa8-87c5-34bd89a66c15",
+      "name": "Lista de espera",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1040,
+        2570
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send"
+      },
+      "id": "b0db8a39-1ca2-4c24-8ebd-af277eb8d84c",
+      "name": "Mail · Confirmación inscripción",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1300,
+        2370
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send"
+      },
+      "id": "0e971963-9b9c-4077-9b53-dee8babf14c2",
+      "name": "Mail · En lista de espera",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1300,
+        2570
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook · Nueva reserva": {
+      "main": [
+        [
+          {
+            "node": "Leer disponibilidad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer disponibilidad": {
+      "main": [
+        [
+          {
+            "node": "¿Hay horario libre?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay horario libre?": {
+      "main": [
+        [
+          {
+            "node": "Registrar turno (Pendiente)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder · Sin cupo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar turno (Pendiente)": {
+      "main": [
+        [
+          {
+            "node": "Crear evento ⏳ A CONFIRMAR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear evento ⏳ A CONFIRMAR": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp al terapeuta (solicitud)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Mail acuse al cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail acuse al cliente": {
+      "main": [
+        [
+          {
+            "node": "Responder OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook · Respuesta terapeuta": {
+      "main": [
+        [
+          {
+            "node": "¿Confirma o rechaza?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Confirma o rechaza?": {
+      "main": [
+        [
+          {
+            "node": "Actualizar estado → Reservado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Actualizar estado → Rechazado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar estado → Reservado": {
+      "main": [
+        [
+          {
+            "node": "Invitar cliente (Calendar)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invitar cliente (Calendar)": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp/Mail · Turno confirmado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar estado → Rechazado": {
+      "main": [
+        [
+          {
+            "node": "Borrar evento (libera horario)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Borrar evento (libera horario)": {
+      "main": [
+        [
+          {
+            "node": "Mail · No se pudo confirmar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cron · Todos los días 9hs": {
+      "main": [
+        [
+          {
+            "node": "Leer turnos de mañana",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer turnos de mañana": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp recordatorio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cron · Cada hora": {
+      "main": [
+        [
+          {
+            "node": "Turnos finalizados sin encuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Turnos finalizados sin encuesta": {
+      "main": [
+        [
+          {
+            "node": "Mail · Encuesta de satisfacción",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cron · Día 3 de cada mes": {
+      "main": [
+        [
+          {
+            "node": "Leer Inscripciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Inscripciones": {
+      "main": [
+        [
+          {
+            "node": "Leer Cobros del mes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Cobros del mes": {
+      "main": [
+        [
+          {
+            "node": "¿Ya pagó este mes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Ya pagó este mes?": {
+      "main": [
+        [
+          {
+            "node": "Generar link de pago (Mercado Pago)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fin (ya pagó)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generar link de pago (Mercado Pago)": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp · Recordatorio + link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook · Nueva inscripción": {
+      "main": [
+        [
+          {
+            "node": "Contar inscriptos activos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar inscriptos activos": {
+      "main": [
+        [
+          {
+            "node": "¿Hay cupo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay cupo?": {
+      "main": [
+        [
+          {
+            "node": "Inscribir (Activa)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Lista de espera",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inscribir (Activa)": {
+      "main": [
+        [
+          {
+            "node": "Mail · Confirmación inscripción",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lista de espera": {
+      "main": [
+        [
+          {
+            "node": "Mail · En lista de espera",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
